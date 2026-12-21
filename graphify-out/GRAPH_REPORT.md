@@ -1,24 +1,24 @@
-# Graph Report - LifeGame2  (2026-11-16)
+# Graph Report - LifeGame2  (2026-12-21)
 
 ## Corpus Check
-- 58 files · ~33,792 words
+- 60 files · ~39,834 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 9, .example 1, .toml 1)
 
 ## Summary
-- 401 nodes · 1027 edges · 27 communities (16 shown, 11 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 1 edges (avg confidence: 0.55)
+- 439 nodes · 1238 edges · 28 communities (16 shown, 12 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 2 edges (avg confidence: 0.7)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9a95f964`
+- Built from commit: `0dcd36e4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Database Schema & RLS
-- State Management & UI Components
-- Editorial Minimalist Reusable UI
+- useAuth
+- FocusPage.tsx
 - Navigation & Page Routing
 - Node Platform & Build Tools
 - dependencies
@@ -38,62 +38,63 @@
 - Reflect & Stoic Practice
 - Global Search Omnibar
 - scripts
-- clsx
+- @tiptap/pm@^2.10.4
 - react-dom
 - typescript@^5.6.3
+- vite
 
 ## God Nodes (most connected - your core abstractions)
-1. `useAuth()` - 44 edges
-2. `react` - 27 edges
+1. `useAuth()` - 48 edges
+2. `react` - 28 edges
 3. `Button` - 26 edges
-4. `cn()` - 17 edges
-5. `lucide-react` - 17 edges
-6. `compilerOptions` - 17 edges
-7. `EmptyState()` - 16 edges
-8. `CardSkeleton()` - 16 edges
-9. `Modal()` - 15 edges
-10. `HomePage()` - 15 edges
+4. `markSupabaseOffline()` - 22 edges
+5. `markSupabaseOnline()` - 22 edges
+6. `isAppOffline()` - 20 edges
+7. `isNetworkError()` - 20 edges
+8. `useInbox()` - 19 edges
+9. `enqueueSyncOperation()` - 18 edges
+10. `lucide-react` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Core Module: Home & Today Priorities` --embodies--> `Philosophy: Stoicism & Anti-Overhead Minimalism`  [INFERRED]
   src/pages/HomePage.tsx → INABA_RULES.md
 - `INABA System Rules & Specifications` --architects--> `Supabase PostgreSQL Database Architecture & RLS`  [EXTRACTED]
   INABA_RULES.md → supabase/migrations/20261107000000_inaba_init.sql
-- `App()` --calls--> `FocusPage()`  [EXTRACTED]
-  src/App.tsx → src/pages/FocusPage.tsx
-- `idx_tasks_recurrence_range` --indexes--> `public.tasks`  [EXTRACTED]
-  supabase/migrations/20261116000000_add_recurrence_range.sql → supabase/migrations/20261107000000_inaba_init.sql
-- `idx_calendar_events_recurrence_range` --indexes--> `public.calendar_events`  [EXTRACTED]
-  supabase/migrations/20261116000000_add_recurrence_range.sql → supabase/migrations/20261107000000_inaba_init.sql
+- `Header()` --calls--> `useAuth()`  [EXTRACTED]
+  src/components/layout/Header.tsx → src/context/AuthContext.tsx
+- `Sidebar()` --calls--> `useAuth()`  [EXTRACTED]
+  src/components/layout/Sidebar.tsx → src/context/AuthContext.tsx
+- `AuthContextType` --references--> `Profile`  [EXTRACTED]
+  src/context/AuthContext.tsx → src/types/database.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (27 total, 11 thin omitted)
+## Communities (28 total, 12 thin omitted)
 
 ### Community 0 - "Database Schema & RLS"
 Cohesion: 0.07
 Nodes (52): idx_areas_sort, idx_areas_user, idx_attachments_parent, idx_attachments_user, idx_calendar_range, idx_calendar_user, idx_inbox_processed, idx_inbox_user (+44 more)
 
-### Community 1 - "State Management & UI Components"
-Cohesion: 0.12
-Nodes (31): @supabase/supabase-js, @tanstack/react-query, StatusPillProps, AuthContext, AuthContextType, AuthProvider(), useReflections(), getSupabaseConfig() (+23 more)
+### Community 1 - "useAuth"
+Cohesion: 0.11
+Nodes (54): RFC-4122, @supabase/supabase-js@^2.47.10, @supabase/supabase-js, @tanstack/react-query, AuthContext, AuthContextType, AuthProvider(), useAuth() (+46 more)
 
-### Community 2 - "Editorial Minimalist Reusable UI"
+### Community 2 - "FocusPage.tsx"
 Cohesion: 0.13
-Nodes (50): date-fns, Button, ConfirmDialog(), ConfirmDialogProps, EmptyState(), CardSkeleton(), Skeleton(), SkeletonProps (+42 more)
+Nodes (26): StatusPillProps, CalendarItem, CalendarView(), FocusPage(), FocusTab, formatHourLabel(), HOURS, TaskRow() (+18 more)
 
 ### Community 3 - "Navigation & Page Routing"
-Cohesion: 0.11
-Nodes (32): lucide-react, react, react-router-dom, App(), ButtonProps, EmptyStateProps, GlobalSearchModal(), GlobalSearchModalProps (+24 more)
+Cohesion: 0.09
+Nodes (65): date-fns, lucide-react, react, react-router-dom, App(), Button, ButtonProps, ConfirmDialog() (+57 more)
 
 ### Community 4 - "Node Platform & Build Tools"
-Cohesion: 0.09
-Nodes (19): vite, configFile, __dirname, ensureWatcherRunning(), __filename, log(), nosleepScript, projectRoot (+11 more)
+Cohesion: 0.10
+Nodes (18): configFile, __dirname, ensureWatcherRunning(), __filename, log(), nosleepScript, projectRoot, watcherScript (+10 more)
 
 ### Community 5 - "dependencies"
-Cohesion: 0.13
-Nodes (15): dependencies, date-fns@^4.1.0, lucide-react@^0.468.0, react@^18.3.1, react-router-dom@^6.28.0, @supabase/supabase-js@^2.47.10, tailwind-merge@^2.5.5, @tanstack/react-query@^5.62.7 (+7 more)
+Cohesion: 0.12
+Nodes (16): dependencies, clsx@^2.1.1, date-fns@^4.1.0, idb-keyval@^6.3.0, lucide-react@^0.468.0, react@^18.3.1, react-router-dom@^6.28.0, @tanstack/react-query@^5.62.7 (+8 more)
 
 ### Community 6 - "TypeScript Configuration"
 Cohesion: 0.10
@@ -108,8 +109,8 @@ Cohesion: 0.31
 Nodes (17): disable_auto_sleep(), enable_auto_sleep(), finish_task(), get_config_value(), is_caffeinate_running(), notify(), play_alert_sound(), put_mac_to_sleep() (+9 more)
 
 ### Community 9 - "devDependencies"
-Cohesion: 0.14
-Nodes (14): devDependencies, autoprefixer@^10.4.20, postcss@^8.4.49, tailwindcss@^3.4.16, @types/node@^22.10.1, @types/react@^18.3.12, @types/react-dom@^18.3.1, vite@^6.0.3 (+6 more)
+Cohesion: 0.13
+Nodes (15): devDependencies, autoprefixer@^10.4.20, postcss@^8.4.49, tailwindcss@^3.4.16, @types/node@^22.10.1, @types/react@^18.3.12, @types/react-dom@^18.3.1, @vitejs/plugin-react@^4.3.4 (+7 more)
 
 ### Community 10 - "manifest.json"
 Cohesion: 0.20
@@ -129,31 +130,31 @@ Nodes (5): Core Module: Home & Today Priorities, Supabase PostgreSQL Database Ar
 
 ### Community 14 - "package.json"
 Cohesion: 0.22
-Nodes (8): @tiptap/extension-placeholder@^2.10.4, @vitejs/plugin-react@^4.3.4, name, private, type, version, @tiptap/extension-placeholder, @vitejs/plugin-react
+Nodes (8): tailwind-merge@^2.5.5, vite-plugin-pwa@^2.0.0, name, private, type, version, tailwind-merge, vite-plugin-pwa
 
 ### Community 23 - "scripts"
 Cohesion: 0.25
 Nodes (8): scripts, build, dev, nosleep:agents, nosleep:off, nosleep:on, nosleep:status, preview
 
 ## Knowledge Gaps
-- **8 isolated node(s):** `Core Module: Home & Today Priorities`, `Supabase PostgreSQL Database Architecture & RLS`, `Editorial Minimalism Design System`, `Core Module: Focus (Tasks, Projects, Areas, Calendar)`, `Core Module: Inbox & Universal Quick Capture` (+3 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 124 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **9 isolated node(s):** `RFC-4122`, `Core Module: Home & Today Priorities`, `Supabase PostgreSQL Database Architecture & RLS`, `Editorial Minimalism Design System`, `Core Module: Focus (Tasks, Projects, Areas, Calendar)` (+4 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 134 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `Navigation & Page Routing` to `State Management & UI Components`, `Editorial Minimalist Reusable UI`, `dependencies`, `package.json`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
-- **What connects `Core Module: Home & Today Priorities`, `Supabase PostgreSQL Database Architecture & RLS`, `Editorial Minimalism Design System` to the rest of the system?**
-  _8 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `react` connect `Navigation & Page Routing` to `useAuth`, `FocusPage.tsx`, `dependencies`, `package.json`?**
+  _High betweenness centrality (0.057) - this node is a cross-community bridge._
+- **What connects `RFC-4122`, `Core Module: Home & Today Priorities`, `Supabase PostgreSQL Database Architecture & RLS` to the rest of the system?**
+  _9 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Database Schema & RLS` be split into smaller, more focused modules?**
   _Cohesion score 0.06836158192090395 - nodes in this community are weakly interconnected._
-- **Why does `vite` connect `Node Platform & Build Tools` to `devDependencies`, `package.json`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
-- **Should `State Management & UI Components` be split into smaller, more focused modules?**
-  _Cohesion score 0.11627906976744186 - nodes in this community are weakly interconnected._
-- **Why does `@vitejs/plugin-react` connect `package.json` to `Node Platform & Build Tools`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
-- **Should `Editorial Minimalist Reusable UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.13325540619520748 - nodes in this community are weakly interconnected._
+- **Why does `@tanstack/react-query` connect `useAuth` to `dependencies`, `package.json`?**
+  _High betweenness centrality (0.029) - this node is a cross-community bridge._
+- **Should `useAuth` be split into smaller, more focused modules?**
+  _Cohesion score 0.11187122736418512 - nodes in this community are weakly interconnected._
+- **Why does `@vitejs/plugin-react` connect `devDependencies` to `Node Platform & Build Tools`, `package.json`?**
+  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+- **Should `FocusPage.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.12807881773399016 - nodes in this community are weakly interconnected._

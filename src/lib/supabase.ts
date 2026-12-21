@@ -43,11 +43,50 @@ const { url, anonKey } = getSupabaseConfig();
 const effectiveUrl = (url && url.startsWith('http')) ? url : 'https://placeholder.supabase.co';
 const effectiveAnonKey = anonKey || 'placeholder-anon-key';
 
+// Fast-failing fetch wrapper so corporate firewalls that silently drop packets
+// trigger offline fallback within 6 seconds instead of hanging indefinitely.
+const SUPABASE_FETCH_TIMEOUT_MS = 6000;
+
+const fetchWithTimeout: typeof fetch = async (input, init) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new TypeError('Failed to fetch (offline)');
+  }
+
+  const controller = new AbortController();
+  const externalSignal = init?.signal;
+
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const timeoutId = setTimeout(() => controller.abort(), SUPABASE_FETCH_TIMEOUT_MS);
+
+  try {
+    return await fetch(input, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+};
+
 export const supabase = createClient(effectiveUrl, effectiveAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
     storageKey: 'inaba-auth-token',
+  },
+  global: {
+    fetch: fetchWithTimeout,
   },
 });

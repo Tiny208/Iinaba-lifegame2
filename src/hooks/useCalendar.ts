@@ -12,6 +12,14 @@ import {
   endOfDay,
   format,
 } from 'date-fns';
+import {
+  isAppOffline,
+  isNetworkError,
+  markSupabaseOffline,
+  markSupabaseOnline,
+  enqueueSyncOperation,
+  generateLocalId,
+} from '@/lib/offlineSync';
 
 export interface CalendarItem {
   id: string;
@@ -29,46 +37,92 @@ export function useCalendar(startDate?: string, endDate?: string) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  const eventsQueryKey = ['calendar_events', user?.id, startDate, endDate] as const;
+  const tasksCalendarQueryKey = ['tasks_calendar', user?.id, startDate, endDate] as const;
+
+  const patchEventCaches = (updater: (prev: CalendarEvent[]) => CalendarEvent[]) => {
+    if (!user) return;
+    queryClient.setQueriesData<CalendarEvent[]>({ queryKey: ['calendar_events', user.id] }, (old) =>
+      updater(Array.isArray(old) ? old : [])
+    );
+  };
+
   // Fetch independent calendar events
   const eventsQuery = useQuery({
-    queryKey: ['calendar_events', user?.id, startDate, endDate],
+    queryKey: eventsQueryKey,
     queryFn: async (): Promise<CalendarEvent[]> => {
       if (!user) return [];
-      let query = supabase
-        .from('calendar_events')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('start_time', { ascending: true });
+      const cached = queryClient.getQueryData<CalendarEvent[]>(eventsQueryKey);
+      if (isAppOffline()) return cached || [];
 
-      if (startDate) {
-        query = query.gte('start_time', startDate);
-      }
-      if (endDate) {
-        query = query.lte('end_time', endDate);
-      }
+      try {
+        let query = supabase
+          .from('calendar_events')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('start_time', { ascending: true });
 
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []) as CalendarEvent[];
+        if (startDate) {
+          query = query.gte('start_time', startDate);
+        }
+        if (endDate) {
+          query = query.lte('end_time', endDate);
+        }
+
+        const { data, error } = await query;
+        if (error) {
+          if (isNetworkError(error)) {
+            markSupabaseOffline();
+            return cached || [];
+          }
+          throw error;
+        }
+        markSupabaseOnline();
+        return (data || []) as CalendarEvent[];
+      } catch (err) {
+        if (isNetworkError(err)) {
+          markSupabaseOffline();
+          return cached || [];
+        }
+        throw err;
+      }
     },
     enabled: !!user,
   });
 
   // Fetch tasks with scheduled_date or due_date
   const tasksCalendarQuery = useQuery({
-    queryKey: ['tasks_calendar', user?.id, startDate, endDate],
+    queryKey: tasksCalendarQueryKey,
     queryFn: async (): Promise<Task[]> => {
       if (!user) return [];
-      const { data, error } = await supabase
-        .from('tasks')
-        .select('*, project:projects(*), area:areas(*)')
-        .eq('user_id', user.id)
-        .eq('is_archived', false)
-        .neq('status', 'completed')
-        .or('scheduled_date.not.is.null,due_date.not.is.null');
+      const cached = queryClient.getQueryData<Task[]>(tasksCalendarQueryKey);
+      if (isAppOffline()) return cached || [];
 
-      if (error) throw error;
-      return (data || []) as Task[];
+      try {
+        const { data, error } = await supabase
+          .from('tasks')
+          .select('*, project:projects(*), area:areas(*)')
+          .eq('user_id', user.id)
+          .eq('is_archived', false)
+          .neq('status', 'completed')
+          .or('scheduled_date.not.is.null,due_date.not.is.null');
+
+        if (error) {
+          if (isNetworkError(error)) {
+            markSupabaseOffline();
+            return cached || [];
+          }
+          throw error;
+        }
+        markSupabaseOnline();
+        return (data || []) as Task[];
+      } catch (err) {
+        if (isNetworkError(err)) {
+          markSupabaseOffline();
+          return cached || [];
+        }
+        throw err;
+      }
     },
     enabled: !!user,
   });
@@ -86,7 +140,10 @@ export function useCalendar(startDate?: string, endDate?: string) {
       recurrence_end_date?: string | null;
     }) => {
       if (!user) throw new Error('Not authenticated');
+      const id = generateLocalId();
+      const nowIso = new Date().toISOString();
       const payload: any = {
+        id,
         user_id: user.id,
         title: newEvent.title.trim(),
         description: newEvent.description?.trim() || null,
@@ -99,25 +156,56 @@ export function useCalendar(startDate?: string, endDate?: string) {
         recurrence_end_date: newEvent.recurrence ? (newEvent.recurrence_end_date || null) : null,
       };
 
-      let { data, error } = await supabase
-        .from('calendar_events')
-        .insert(payload)
-        .select()
-        .single();
+      const handleOfflineCreate = async (): Promise<CalendarEvent> => {
+        markSupabaseOffline();
+        const localEvent: CalendarEvent = {
+          ...payload,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+        await enqueueSyncOperation({
+          table: 'calendar_events',
+          action: 'insert',
+          recordId: id,
+          payload,
+          userId: user.id,
+        });
+        patchEventCaches((prev) => [...prev.filter((e) => e.id !== id), localEvent]);
+        return localEvent;
+      };
 
-      if (error && (error.message?.includes('recurrence_start_date') || error.message?.includes('recurrence_end_date'))) {
-        delete payload.recurrence_start_date;
-        delete payload.recurrence_end_date;
-        const retry = await supabase.from('calendar_events').insert(payload).select().single();
-        data = retry.data;
-        error = retry.error;
+      if (isAppOffline()) return handleOfflineCreate();
+
+      try {
+        let { data, error } = await supabase
+          .from('calendar_events')
+          .insert(payload)
+          .select()
+          .single();
+
+        if (error && (error.message?.includes('recurrence_start_date') || error.message?.includes('recurrence_end_date'))) {
+          delete payload.recurrence_start_date;
+          delete payload.recurrence_end_date;
+          const retry = await supabase.from('calendar_events').insert(payload).select().single();
+          data = retry.data;
+          error = retry.error;
+        }
+
+        if (error) {
+          if (isNetworkError(error)) return handleOfflineCreate();
+          throw error;
+        }
+        markSupabaseOnline();
+        return data as CalendarEvent;
+      } catch (err) {
+        if (isNetworkError(err)) return handleOfflineCreate();
+        throw err;
       }
-
-      if (error) throw error;
-      return data as CalendarEvent;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar_events', user?.id] });
+      if (!isAppOffline()) {
+        queryClient.invalidateQueries({ queryKey: ['calendar_events', user?.id] });
+      }
     },
   });
 
@@ -126,50 +214,112 @@ export function useCalendar(startDate?: string, endDate?: string) {
       if (!user) throw new Error('Not authenticated');
       const payload: any = { ...updates };
 
-      let { data, error } = await supabase
-        .from('calendar_events')
-        .update(payload)
-        .eq('id', id)
-        .eq('user_id', user.id)
-        .select()
-        .single();
+      const handleOfflineUpdate = async (): Promise<CalendarEvent> => {
+        markSupabaseOffline();
+        await enqueueSyncOperation({
+          table: 'calendar_events',
+          action: 'update',
+          recordId: id,
+          payload,
+          userId: user.id,
+        });
+        let updated: CalendarEvent | undefined;
+        patchEventCaches((prev) =>
+          prev.map((ev) => {
+            if (ev.id === id) {
+              const nextEv: CalendarEvent = { ...ev, ...payload, updated_at: new Date().toISOString() };
+              updated = nextEv;
+              return nextEv;
+            }
+            return ev;
+          })
+        );
+        return updated as CalendarEvent;
+      };
 
-      if (error && (error.message?.includes('recurrence_start_date') || error.message?.includes('recurrence_end_date'))) {
-        delete payload.recurrence_start_date;
-        delete payload.recurrence_end_date;
-        const retry = await supabase
+      if (isAppOffline()) return handleOfflineUpdate();
+
+      try {
+        let { data, error } = await supabase
           .from('calendar_events')
           .update(payload)
           .eq('id', id)
           .eq('user_id', user.id)
           .select()
           .single();
-        data = retry.data;
-        error = retry.error;
-      }
 
-      if (error) throw error;
-      return data as CalendarEvent;
+        if (error && (error.message?.includes('recurrence_start_date') || error.message?.includes('recurrence_end_date'))) {
+          delete payload.recurrence_start_date;
+          delete payload.recurrence_end_date;
+          const retry = await supabase
+            .from('calendar_events')
+            .update(payload)
+            .eq('id', id)
+            .eq('user_id', user.id)
+            .select()
+            .single();
+          data = retry.data;
+          error = retry.error;
+        }
+
+        if (error) {
+          if (isNetworkError(error)) return handleOfflineUpdate();
+          throw error;
+        }
+        markSupabaseOnline();
+        return data as CalendarEvent;
+      } catch (err) {
+        if (isNetworkError(err)) return handleOfflineUpdate();
+        throw err;
+      }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar_events', user?.id] });
+      if (!isAppOffline()) {
+        queryClient.invalidateQueries({ queryKey: ['calendar_events', user?.id] });
+      }
     },
   });
 
   const deleteEvent = useMutation({
     mutationFn: async (id: string) => {
       if (!user) throw new Error('Not authenticated');
-      const { error } = await supabase
-        .from('calendar_events')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', user.id);
 
-      if (error) throw error;
-      return id;
+      const handleOfflineDelete = async (): Promise<string> => {
+        markSupabaseOffline();
+        await enqueueSyncOperation({
+          table: 'calendar_events',
+          action: 'delete',
+          recordId: id,
+          userId: user.id,
+        });
+        patchEventCaches((prev) => prev.filter((ev) => ev.id !== id));
+        return id;
+      };
+
+      if (isAppOffline()) return handleOfflineDelete();
+
+      try {
+        const { error } = await supabase
+          .from('calendar_events')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', user.id);
+
+        if (error) {
+          if (isNetworkError(error)) return handleOfflineDelete();
+          throw error;
+        }
+        markSupabaseOnline();
+        return id;
+      } catch (err) {
+        if (isNetworkError(err)) return handleOfflineDelete();
+        throw err;
+      }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['calendar_events', user?.id] });
+      if (!isAppOffline()) {
+        queryClient.invalidateQueries({ queryKey: ['calendar_events', user?.id] });
+      }
     },
   });
 

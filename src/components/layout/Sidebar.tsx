@@ -12,10 +12,14 @@ import {
   Sun,
   Moon,
   Laptop,
+  Cloud,
+  CloudOff,
+  RefreshCw,
 } from 'lucide-react';
 import { useInbox } from '@/hooks/useInbox';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
+import { useSync } from '@/context/SyncContext';
 import { cn } from '@/lib/utils';
 
 interface SidebarProps {
@@ -27,6 +31,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenQuickCapture, onOpenSear
   const { unprocessedCount } = useInbox();
   const { theme, setTheme, isDark } = useTheme();
   const { user, profile } = useAuth();
+  const { isOffline, isSyncing, pendingCount, syncNow } = useSync();
 
   const navItems = [
     { name: 'Home', path: '/', icon: Home },
@@ -122,8 +127,50 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenQuickCapture, onOpenSear
         })}
       </nav>
 
-      {/* Footer Controls: Theme & Settings */}
+      {/* Footer Controls: Sync Status, Theme & Settings */}
       <div className="p-3 border-t border-[#E5E1D8]/60 dark:border-[#2E2C28]/60 space-y-2">
+        {user && (
+          <button
+            type="button"
+            onClick={() => syncNow()}
+            disabled={isSyncing}
+            className={cn(
+              'w-full flex items-center justify-between px-2.5 py-1.5 rounded-[4px] text-[11px] font-mono transition-colors border',
+              isOffline
+                ? 'bg-[#9B8963]/10 border-[#9B8963]/30 text-[#857451] dark:bg-[#9B8963]/15 dark:text-[#D1C2A3] hover:bg-[#9B8963]/20'
+                : pendingCount > 0
+                ? 'bg-amber-50 border-amber-200/80 text-amber-800 dark:bg-amber-950/30 dark:border-amber-800/50 dark:text-amber-300'
+                : 'bg-[#FAF8F3] border-[#E5E1D8]/70 text-[#858176] dark:bg-[#1C1B18] dark:border-[#2E2C28] dark:text-[#8C877D] hover:text-[#242424] dark:hover:text-[#EAE7DF]'
+            )}
+            title={
+              isOffline
+                ? 'Đang chạy Offline — thay đổi được lưu cục bộ và tự động đồng bộ khi có mạng. Nhấn để thử kết nối lại.'
+                : 'Nhấn để đồng bộ ngay với máy chủ.'
+            }
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              {isSyncing ? (
+                <RefreshCw className="w-3 h-3 animate-spin flex-shrink-0" />
+              ) : isOffline ? (
+                <CloudOff className="w-3 h-3 flex-shrink-0" />
+              ) : (
+                <Cloud className="w-3 h-3 flex-shrink-0" />
+              )}
+              <span className="truncate">
+                {isSyncing
+                  ? 'Đang đồng bộ...'
+                  : isOffline
+                  ? pendingCount > 0
+                    ? `Offline · ${pendingCount} chờ sync`
+                    : 'Chế độ Offline'
+                  : pendingCount > 0
+                  ? `${pendingCount} chờ sync`
+                  : 'Đã đồng bộ'}
+              </span>
+            </span>
+          </button>
+        )}
+
         <div className="flex items-center justify-between">
           <NavLink
             to="/settings"
